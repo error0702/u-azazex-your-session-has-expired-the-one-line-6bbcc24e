@@ -19,8 +19,22 @@ def main() -> None:
         try:
             os.makedirs(directory, exist_ok=True)
             path = os.path.join(directory, "entry.txt")
-            with open(path, "w", encoding="utf-8", newline="\n") as f:
-                f.write(LINE + "\n")
+            # Atomic write: stage the bytes in a temp file in the same
+            # directory, then rename into place, so a reader never sees
+            # a partially written entry.txt.
+            tmp_path = path + ".tmp"
+            try:
+                with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(LINE + "\n")
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp_path, path)
+            except OSError:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                raise
             return
         except OSError:
             continue
